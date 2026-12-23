@@ -1,0 +1,105 @@
+---
+title: "CBC 2026 analytics"
+---
+
+
+```{r, message=FALSE}
+
+# get the data
+library(tidyverse)
+rawdat <- read_csv("Sessions 2026.csv") |> 
+  janitor::clean_names()
+
+
+dat <-  rawdat |> 
+  select(
+    national_number, 
+    member_category, 
+    joined_date, 
+    sessions_played, 
+    left_club_reason
+  ) |>
+  mutate(
+    affiliated_elsewhere = str_detect(member_category, "Away"),
+    distance = str_detect(member_category, "Distance"),
+    youth = member_category == "ABFYth"
+  )
+
+head(dat)
+```
+
+
+## Member id is not unique identifier
+
+Unique members: `r length(unique(dat$national_number))`
+
+Rows: `r nrow(dat)`
+
+## Some members converted
+
+```{r}
+dat |>
+  select(national_number, member_category) |>
+  distinct() |> nrow()
+
+```
+
+## Some beginners don't have a member number
+
+```{r}
+dat |> 
+  group_by(national_number, member_category) |>
+  summarise(n = n()) |>
+  dplyr::filter(n > 1)
+
+```
+
+## Inspect beginners
+
+
+```{r}
+beginners <- dat |>
+  filter(member_category == "Beginners")
+
+beginners
+```
+
+## Types of member categories
+
+```{r}
+unique(dat$member_category)
+```
+
+## Me! 
+
+```{r}
+dat |>
+  dplyr::filter(national_number == 1244302)
+```
+
+## Member categories counts
+
+```{r}
+dat$member_category |> table()
+```
+
+Away: affiliated elsewhere
+Distance: beyond 80km
+
+## Left club?
+
+```{r}
+dat$left_club_reason |> table()
+
+```
+
+## Members who have more than one record
+
+
+```{r}
+rawdat |> 
+  group_by(first_name, last_name, email) |>
+  summarise(n = n()) |>
+  dplyr::filter()
+
+```

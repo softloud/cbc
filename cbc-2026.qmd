@@ -1,0 +1,101 @@
+---
+format:
+  html:
+    echo: false
+    message: false
+    warning: false
+fig-width: 10
+---
+
+```{r}
+# pkg
+library(tidyverse)
+library(ggrain)
+library(gt)
+```
+
+```{r}
+
+rawdat <- read_csv("Sessions 2026.csv") |> 
+  janitor::clean_names()
+
+
+```
+
+```{r}
+# wrangle all data
+wrangled_dat <- rawdat |>
+  select(
+    national_number, 
+    member_category, 
+    joined_date, 
+    sessions_played, 
+    left_club_reason
+  ) |>
+  mutate(
+    affiliated_elsewhere = str_detect(member_category, "Away"),
+    distance = str_detect(member_category, "Distance"),
+    youth = member_category == "ABFYth",
+    joined_date = as.Date(joined_date, format="%d/%m/%Y") |> ymd(),
+    membership = case_when(
+      str_detect(member_category, "Away") ~ "elsewhere",
+      str_detect(member_category, "Distance") ~ "distance",
+      str_detect(member_category, "ABFYth") ~ "youth",
+      year(joined_date) == 2026 ~ "new",
+      TRUE ~ "home"
+    )
+  ) |>
+  arrange(desc(joined_date))
+
+```
+
+```{r}
+
+quartiles <- wrangled_dat |>
+  group_by(membership) |>
+  summarise(
+    q1 = quantile(sessions_played, 0.25) |> round(),
+    median = quantile(sessions_played, 0.5) |> round(),
+    q3 = quantile(sessions_played, 0.75) |> round(),
+    n = n()
+  )
+
+```
+
+```{r}
+membership_descriptions <- tibble::tribble(
+  ~membership,   ~description,
+  "distance",    "At least 80km away, primary affiliation CBC",
+  "elsewhere",   "Primary affiliation not CBC",
+  "home",        "Primary affiliation CBC",
+  "youth",       "ABFYth membership category",
+  "new", "joined 2026" 
+)
+```
+
+```{r}
+#| fig-height: 12
+wrangled_dat |>
+  left_join(quartiles, by = "membership") |>
+  left_join(membership_descriptions, by = "membership") |>
+  mutate(
+    number_label = str_c(n, " players \n 25-75%: between ", q1, " and ", q3, " sessions \n 50%: at least ", median, " sessions \n", description),
+    membership_label = str_c(membership, "\n", number_label)
+  ) |>
+  ggplot(aes(x = membership_label, y = sessions_played, fill = membership)) +
+  geom_rain(alpha = 0.5) +
+  theme_minimal(base_size = 20) +
+  labs(
+    y = "Sessions played",
+    x = "",
+    title = "CBC sessions played 2026",
+    caption = "Each dot is one player; the middle bar shows the middle 50%, with median bar.\n Values of the bar for each group in the x axis label."
+  ) +
+  theme(
+    legend.position = ""
+  ) +
+  coord_flip()
+
+ggsave("cbc-sessions.png")
+
+```
